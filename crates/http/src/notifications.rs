@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use tokio_stream::StreamExt as _;
 use tokio_stream::wrappers::BroadcastStream;
+use tokio_stream::wrappers::ReceiverStream;
 use tou_db::notifications;
 use tou_db::notifications::NotificationRecord;
 use tou_domain::policy::Action;
@@ -163,6 +164,48 @@ pub async fn stream(
     user.require(Action::NotificationReadOwn)?;
     let user_id = user.id();
 
+    // Часть процессуальных событий записывается непосредственно в БД и не
+    // проходит через Notifier. Сверяем последнюю запись, чтобы открытый
+    // кабинет получал и такие уведомления без перезагрузки страницы.
+    let initial = notifications::list_for_user(&state.db, user_id, None, 1)
+        .await?
+        .into_iter()
+        .next()
+        .map(|record| record.id);
+    let db = state.db.clone();
+    let (tx, rx) = tokio::sync::mpsc::channel(1);
+    tokio::spawn(async move {
+        let mut latest_id = initial;
+        let mut interval = tokio::time::interval(Duration::from_secs(1));
+        interval.tick().await;
+        loop {
+            tokio::select! {
+                _ = tx.closed() => break,
+                _ = interval.tick() => {
+                    match notifications::list_for_user(&db, user_id, None, 1).await {
+                        Ok(records) => {
+                            if let Some(record) = records.into_iter().next()
+                                && Some(record.id) != latest_id
+                            {
+                                    latest_id = Some(record.id);
+                                    if let Ok(json) =
+                                        serde_json::to_string(&NotificationDto::from_record(record))
+                                        && tx
+                                            .send(Ok(Event::default().event("notification").data(json)))
+                                            .await
+                                            .is_err()
+                                    {
+                                        break;
+                                    }
+                            }
+                        }
+                        Err(error) => tracing::warn!(%error, %user_id, "poll notifications"),
+                    }
+                }
+            }
+        }
+    });
+
     let events = BroadcastStream::new(state.notifier.subscribe()).filter_map(move |message| {
         match message {
             Ok(event) if event.user_id == user_id => Some(Ok(Event::default()
@@ -177,5 +220,6 @@ pub async fn stream(
     // Axum's default heartbeat is 15 s, while Bun closes an idle request after
     // 10 s in the local dev proxy. Keep the stream active before that limit so
     // EventSource is not continuously disconnected and reconnected.
-    Ok(Sse::new(events).keep_alive(KeepAlive::new().interval(Duration::from_secs(5))))
+    Ok(Sse::new(events.merge(ReceiverStream::new(rx)))
+        .keep_alive(KeepAlive::new().interval(Duration::from_secs(5))))
 }
