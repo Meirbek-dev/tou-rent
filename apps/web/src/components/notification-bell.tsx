@@ -19,6 +19,7 @@ import {
 import { deadlineLabel } from "@/lib/obligation-labels"
 import { decisionLabel } from "@/lib/special"
 import { notifyError, notifySuccess } from "@/lib/toast"
+import { cn } from "@/lib/utils"
 import { BellIcon } from "lucide-react"
 
 import type {
@@ -154,6 +155,63 @@ const KIND_LABELS: Record<NotificationKind, () => string> = {
   tender_cancelled: m.notif_kind_tender_cancelled,
   protocol_published: m.notif_kind_protocol_published,
   special_decided: m.notif_kind_special_decided,
+}
+
+type NotificationTone = "success" | "danger" | "warning" | "info"
+
+const TONE_STYLES: Record<
+  NotificationTone,
+  { unread: string; read: string; dot: string; hover: string }
+> = {
+  success: {
+    unread: "border-l-emerald-500 bg-emerald-500/10",
+    read: "border-l-emerald-500/50 bg-emerald-500/5",
+    dot: "bg-emerald-500",
+    hover: "hover:bg-emerald-500/15",
+  },
+  danger: {
+    unread: "border-l-destructive bg-destructive/10",
+    read: "border-l-destructive/50 bg-destructive/5",
+    dot: "bg-destructive",
+    hover: "hover:bg-destructive/15",
+  },
+  warning: {
+    unread: "border-l-amber-500 bg-amber-500/10",
+    read: "border-l-amber-500/50 bg-amber-500/5",
+    dot: "bg-amber-500",
+    hover: "hover:bg-amber-500/15",
+  },
+  info: {
+    unread: "border-l-primary bg-primary/10",
+    read: "border-l-primary/50 bg-primary/5",
+    dot: "bg-primary",
+    hover: "hover:bg-primary/15",
+  },
+}
+
+/** Визуальный смысл уведомления в выпадающем колокольчике. */
+function notificationTone(notification: NotificationDto): NotificationTone {
+  switch (notification.kind) {
+    case "auction_invitation":
+      return "success"
+    case "application_rejected":
+    case "tender_cancelled":
+      return "danger"
+    case "obligation_overdue":
+    case "runner_up_offer":
+    case "tender_amended":
+      return "warning"
+    case "protocol_published":
+      return "info"
+    case "special_decided": {
+      const payload = notification.payload as SpecialDecidedPayload
+      if (payload.decision === "grant") return "success"
+      if (payload.decision === "refuse") return "danger"
+      return "info"
+    }
+    default:
+      return "info"
+  }
 }
 
 /**
@@ -299,6 +357,7 @@ export function NotificationBell() {
             {recent.map((notification) => {
               const unreadRow = notification.read_at == null
               const target = notificationTarget(notification)
+              const tone = TONE_STYLES[notificationTone(notification)]
               const body = (
                 <>
                   <span className="flex items-start gap-2">
@@ -307,11 +366,10 @@ export function NotificationBell() {
                       высококонтрастном режиме. Точка видна и там, и там */}
                     <span
                       aria-hidden="true"
-                      className={
-                        unreadRow
-                          ? "mt-1.5 size-1.5 shrink-0 rounded-full bg-primary"
-                          : "mt-1.5 size-1.5 shrink-0"
-                      }
+                      className={cn(
+                        "mt-1.5 size-1.5 shrink-0 rounded-full",
+                        unreadRow && tone.dot
+                      )}
                     />
                     <span
                       className={
@@ -333,7 +391,10 @@ export function NotificationBell() {
               return (
                 <li
                   key={notification.id}
-                  className="border-b text-sm last:border-b-0"
+                  className={cn(
+                    "border-b border-l-2 text-sm last:border-b-0",
+                    unreadRow ? tone.unread : tone.read
+                  )}
                 >
                   {target === undefined ? (
                     <span className="flex flex-col gap-1 px-4 py-3">
@@ -345,7 +406,10 @@ export function NotificationBell() {
                     <Link
                       to={target}
                       onClick={() => setOpen(false)}
-                      className="flex flex-col gap-1 px-4 py-3 hover:bg-muted/50"
+                      className={cn(
+                        "flex flex-col gap-1 px-4 py-3",
+                        tone.hover
+                      )}
                     >
                       {body}
                     </Link>
