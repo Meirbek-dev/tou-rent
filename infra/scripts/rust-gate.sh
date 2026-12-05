@@ -37,6 +37,13 @@ fmt) inner='cargo fmt --all' ;;
   ;;
 esac
 
+# Linux hosts can run the repository-pinned toolchain directly. Keep the same
+# checks and offline SQL cache; Windows continues to use the dev container.
+if [ "$(uname -s)" = Linux ] && command -v cargo >/dev/null 2>&1; then
+  export SQLX_OFFLINE=true
+  exec sh -c "$inner"
+fi
+
 if ! command -v podman >/dev/null 2>&1; then
   echo "rust-gate: podman не найден - Rust на этом хосте не собирается (A-003)" >&2
   exit 1
