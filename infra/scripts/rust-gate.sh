@@ -37,11 +37,15 @@ fmt) inner='cargo fmt --all' ;;
   ;;
 esac
 
-# Linux hosts can run the repository-pinned toolchain directly. Keep the same
-# checks and offline SQL cache; Windows continues to use the dev container.
-if [ "$(uname -s)" = Linux ] && command -v cargo >/dev/null 2>&1; then
-  export SQLX_OFFLINE=true
-  exec sh -c "$inner"
+# Run native checks on Linux only when rustup has the exact release pinned by
+# the repository. Otherwise use the dev container.
+if [ "$(uname -s)" = Linux ] && command -v rustup >/dev/null 2>&1; then
+  toolchain=$(awk -F '"' '/^[[:space:]]*channel[[:space:]]*=[[:space:]]*"[0-9]+\.[0-9]+\.[0-9]+"/ { print $2; exit }' rust-toolchain.toml)
+  if [ -n "$toolchain" ] && cargo_path=$(rustup which --toolchain "$toolchain" cargo 2>/dev/null); then
+    # Put the toolchain binaries ahead of any system Cargo on PATH.
+    export PATH="${cargo_path%/*}:$PATH" SQLX_OFFLINE=true
+    exec rustup run "$toolchain" sh -c "$inner"
+  fi
 fi
 
 if ! command -v podman >/dev/null 2>&1; then

@@ -323,7 +323,7 @@ contract:
 e2e:
   extends: .stack-services
   stage: verify
-  image: mcr.microsoft.com/playwright:v1.64.1-noble
+  image: mcr.microsoft.com/playwright:v1.65.0-noble
   variables:
     E2E_BASE_URL: http://localhost:3000
     # Пароль демо-аккаунтов приходит переменной проекта (Settings → CI/CD →
