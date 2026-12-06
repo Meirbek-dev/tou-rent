@@ -217,7 +217,7 @@ services:
   postgres:
     <<: [*logging, *hardening]
     # Prod data is PostgreSQL 18 (volume below): never start a PG19 image on it.
-    image: postgres:18.6-trixie
+    image: postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     restart: unless-stopped
     # Штатный вход образа поднимается root'ом и снимает права до `postgres`,
     # поправив владельца каталога данных, - на это и оставлен короткий список
@@ -248,7 +248,7 @@ services:
   # записей безобидна, потеря всех - нет
   redis:
     <<: [*logging, *hardening]
-    image: redis:8.10.3-alpine
+    image: redis:8.12.1-alpine@sha256:87c61606a75b9881ae72965b6c1e3a6d676294877cad108035812c34b06b7434
     restart: unless-stopped
     # Штатный вход образа снимает права до `redis` только если у него есть
     # SETUID и SETGID, а их снял cap_drop - и redis-server оставался root'ом.
@@ -286,7 +286,7 @@ services:
   # и консоль доступны только из сети стенда, снаружи файлы ходят через api.
   rustfs:
     <<: [*logging, *hardening]
-    image: rustfs/rustfs:1.0.4
+    image: rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
     restart: unless-stopped
     mem_limit: 2g
     environment:
