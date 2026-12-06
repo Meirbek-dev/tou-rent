@@ -248,7 +248,7 @@ services:
   # записей безобидна, потеря всех - нет
   redis:
     <<: [*logging, *hardening]
-    image: redis:8.10.3-alpine
+    image: redis:8.12.1-alpine@sha256:87c61606a75b9881ae72965b6c1e3a6d676294877cad108035812c34b06b7434
     restart: unless-stopped
     # Штатный вход образа снимает права до `redis` только если у него есть
     # SETUID и SETGID, а их снял cap_drop - и redis-server оставался root'ом.
