@@ -23,6 +23,8 @@ const apiOrigin = process.env["API_ORIGIN"] ?? "http://localhost:8080"
 const plugins = lazyPlugins(() => [
   devtools(),
   paraglideVitePlugin({
+    outputStructure: "message-modules",
+    emitTsDeclarations: true,
     project: "./project.inlang",
     outdir: "./src/paraglide",
     strategy: ["url", "baseLocale"],
