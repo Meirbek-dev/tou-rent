@@ -47,6 +47,11 @@ ignore = [
   # операции. Ключи EC - только открытые ключи провайдера при проверке подписи
   # id_token; фикс лишь в 0.7, openidconnect 4.0.1 на 0.5. Аппрув владельца 2026-10-25.
   "RUSTSEC-2026-0387",
+  # chrono: транзитивно из openidconnect/oauth2 (FR-1502) и object_store.
+  # Предупреждение о сопровождении. Проверить при обновлении этих пакетов.
+  { id = "RUSTSEC-2026-0543", reason = "Unmaintained transitively via openidconnect, oauth2 and object_store. No patched release. Revisit when the upstream crates replace chrono." },
+  # humantime: транзитивно из object_store. Проверить при его обновлении.
+  { id = "RUSTSEC-2026-0542", reason = "Unmaintained transitively via object_store. No patched release. Revisit when object_store replaces humantime." },
 ]
 
 [bans]
